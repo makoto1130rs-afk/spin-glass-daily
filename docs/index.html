@@ -20,24 +20,44 @@
     :root {
       --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
       --border: #e2e8f0; --accent: #2563eb; --accent-soft: #eff6ff;
+      --easy: #0f766e; --easy-soft: #f0fdfa; --easy-border: #99f6e4;
+      --badge-bg: #f1f5f9;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #0b1120; --card: #111827; --text: #f1f5f9; --muted: #94a3b8;
-        --border: #1e293b; --accent: #60a5fa; --accent-soft: #1e293b;
+        --border: #1e293b; --accent: #60a5fa; --accent-soft: #172554;
+        --easy: #2dd4bf; --easy-soft: #042f2e; --easy-border: #115e59;
+        --badge-bg: #1e293b;
       }
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
-      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
     }
+    button, input { font-family: inherit; }
     header {
-      position: sticky; top: 0; z-index: 10; background: var(--card);
-      border-bottom: 1px solid var(--border); padding: 14px 16px;
+      position: sticky; top: 0; z-index: 20; background: var(--card);
+      border-bottom: 1px solid var(--border); padding: 12px 16px 0;
+    }
+    .header-top {
+      max-width: 720px; margin: 0 auto;
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 10px;
     }
     header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; }
+    .nav-tabs {
+      max-width: 720px; margin: 0 auto; display: flex; gap: 4px;
+    }
+    .nav-tab {
+      flex: 1; background: none; border: none; border-bottom: 3px solid transparent;
+      padding: 8px 6px 10px; font-size: 0.92rem; color: var(--muted); cursor: pointer;
+      font-weight: 600;
+    }
+    .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
     .search-box {
       width: 100%; max-width: 720px; margin: 12px auto 0; padding: 0 16px;
     }
@@ -45,11 +65,15 @@
       width: 100%; padding: 10px 14px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.95rem;
     }
-    main { max-width: 720px; margin: 0 auto; padding: 14px 16px 64px; }
-    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 12px; }
+    main { max-width: 720px; margin: 0 auto; padding: 14px 16px calc(76px + env(safe-area-inset-bottom)); }
+    .tabs {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
     .tab-btn {
       flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--card); color: var(--muted); font-size: 0.85rem; cursor: pointer;
+      background: var(--card); color: var(--muted); font-size: 0.84rem; cursor: pointer;
     }
     .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
     article {
@@ -58,8 +82,22 @@
     }
     .meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
     .theme { font-size: 1.25rem; line-height: 1.45; margin: 0 0 8px; }
-    .source { font-size: 0.84rem; color: var(--muted); margin-bottom: 16px; }
+    .source { font-size: 0.84rem; color: var(--muted); margin-bottom: 14px; }
     .source a { color: var(--accent); text-decoration: none; }
+
+    /* モード切替スイッチ */
+    .mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--badge-bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px; margin-bottom: 16px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 8px 6px; border-radius: 7px; font-size: 0.86rem; font-weight: 600; cursor: pointer;
+    }
+    .mode-btn.active-std { background: var(--card); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .mode-btn.active-easy { background: var(--card); color: var(--easy); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
     .summary-box {
       background: var(--accent-soft); border-left: 4px solid var(--accent);
       border-radius: 8px; padding: 12px 14px; margin-bottom: 20px;
@@ -73,18 +111,150 @@
       border-bottom: 1px solid var(--border);
     }
     .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    .tap-hint { font-size: 0.78rem; color: var(--muted); margin: -6px 0 14px; }
+
+    /* 本文タップ用語リンク */
+    .term-link {
+      display: inline; padding: 0 1px; margin: 0;
+      border: none; background: none; color: inherit;
+      font-size: inherit; line-height: inherit; font-weight: 600;
+      border-bottom: 1.5px dashed var(--accent); cursor: pointer;
+    }
+    .term-link:active { background: var(--accent-soft); }
+
+    /* やさしく解説カード */
+    .easy-card {
+      background: var(--easy-soft); border: 1px solid var(--easy-border);
+      border-radius: 10px; padding: 14px; margin-bottom: 14px;
+    }
+    .easy-card h3 {
+      margin: 0 0 6px; font-size: 0.96rem; color: var(--easy);
+      border: none; padding: 0;
+    }
+    .easy-card p { margin: 0 0 8px; }
+    .easy-card p:last-child { margin-bottom: 0; }
+    .eq-item {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; margin-top: 10px;
+    }
+    .eq-math { text-align: center; overflow-x: auto; }
+    .eq-plain { font-size: 0.92rem; margin-top: 6px; color: var(--text); }
+    details.deep-tips {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 14px;
+    }
+    details.deep-tips summary {
+      cursor: pointer; font-weight: 700; font-size: 0.95rem; color: var(--easy);
+    }
+    details.deep-tips ul { margin: 10px 0 0; padding-left: 18px; font-size: 0.93rem; }
+    details.deep-tips li { margin-bottom: 6px; }
+    .easy-missing {
+      border: 1px dashed var(--border); border-radius: 10px;
+      padding: 18px 16px; text-align: center; color: var(--muted); font-size: 0.92rem;
+    }
+
+    /* キーワード */
     .keywords { display: flex; flex-direction: column; gap: 8px; }
     .kw-item {
-      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      font-size: 0.9rem; background: var(--card); text-align: left; width: 100%; color: var(--text);
     }
-    .kw-term { font-weight: 700; color: var(--accent); display: block; margin-bottom: 2px; }
-    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+    button.kw-item { cursor: pointer; }
+    button.kw-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .kw-term { font-weight: 700; color: var(--accent); display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+    .kw-badge { font-size: 0.72rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+    /* 深掘りコピーボタン */
+    .action-bar {
+      margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .copy-btn {
+      width: 100%; padding: 12px 14px; border-radius: 10px;
+      border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+      font-size: 0.92rem; font-weight: 700; cursor: pointer;
+    }
+    .copy-btn:active { opacity: 0.85; }
+    .action-note { font-size: 0.76rem; color: var(--muted); text-align: center; }
+
+    /* 辞書ビュー */
+    .glossary-controls {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px; font-size: 0.82rem; color: var(--muted);
+    }
+    .sort-btn {
+      padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 0.8rem; cursor: pointer;
+    }
+    .glossary-list { display: flex; flex-direction: column; gap: 10px; }
+    .glossary-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px; transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .glossary-card.flash {
+      border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .g-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+    .g-term { font-size: 1.02rem; font-weight: 700; color: var(--text); }
+    .g-en { font-size: 0.8rem; color: var(--muted); display: block; }
+    .g-cat {
+      flex: 0 0 auto; font-size: 0.72rem; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px; background: var(--badge-bg); color: var(--muted);
+    }
+    .g-short { font-size: 0.91rem; font-weight: 600; color: var(--accent); margin: 6px 0 4px; }
+    .g-detail { font-size: 0.89rem; color: var(--text); margin: 0 0 8px; }
+    .issue-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted); }
+    .issue-chip {
+      border: 1px solid var(--border); background: var(--badge-bg); color: var(--text);
+      padding: 2px 8px; border-radius: 999px; font-size: 0.76rem; cursor: pointer;
+    }
+    .issue-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ボトムシート（本文タップ解説） */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(15, 23, 42, 0.52);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 680px; max-height: 82vh; overflow-y: auto;
+      background: var(--card); border-radius: 16px 16px 0 0;
+      padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22);
+    }
+    .sheet-bar {
+      width: 38px; height: 4px; border-radius: 999px; background: var(--border);
+      margin: 0 auto 14px;
+    }
+    .sheet-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .sheet-btn {
+      flex: 1; padding: 10px; border-radius: 9px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text);
+    }
+    .sheet-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(16px); opacity: 0; pointer-events: none;
+      background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 999px;
+      font-size: 0.85rem; z-index: 60; transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 0.92rem; }
   </style>
 </head>
 <body>
   <header>
-    <h1>スピングラス日報</h1>
-    <span id="count" style="font-size:0.82rem;color:var(--muted);"></span>
+    <div class="header-top">
+      <h1>スピングラス日報</h1>
+      <span id="count" style="font-size:0.82rem;color:var(--muted);"></span>
+    </div>
+    <nav class="nav-tabs" role="tablist">
+      <button id="nav-daily" class="nav-tab active" type="button">日報</button>
+      <button id="nav-glossary" class="nav-tab" type="button">用語辞書</button>
+    </nav>
   </header>
 
   <div class="search-box">
@@ -92,21 +262,74 @@
   </div>
 
   <main>
-    <div id="tabs" class="tabs"></div>
-    <div id="viewer"></div>
+    <div id="daily-view">
+      <div id="tabs" class="tabs"></div>
+      <div id="viewer"></div>
+    </div>
+
+    <div id="glossary-view" style="display:none;">
+      <div id="cat-tabs" class="tabs"></div>
+      <div class="glossary-controls">
+        <span id="glossary-count"></span>
+        <button id="sort-toggle" class="sort-btn" type="button">並替：五十音 / A–Z</button>
+      </div>
+      <div id="glossary-list" class="glossary-list"></div>
+    </div>
   </main>
 
+  <div id="term-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="用語解説">
+    <div class="modal-sheet">
+      <div class="sheet-bar"></div>
+      <div id="sheet-content"></div>
+      <div class="sheet-actions">
+        <button id="sheet-goto-glossary" class="sheet-btn primary" type="button">辞書タブで見る</button>
+        <button id="sheet-close" class="sheet-btn" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script>
+    const GLOSSARY_CATEGORIES = [
+      "すべて",
+      "核プローブ・放射化学",
+      "スピングラス・物性理論",
+      "磁性材料・現象",
+      "測定・解析手法"
+    ];
+
     let allArticles = [];
     let filtered = [];
+    let allGlossary = [];
     let currentIndex = 0;
+    let activeView = "daily";
+    let readingMode = "standard";
+    let selectedCategory = "すべて";
+    let glossarySort = "kana";
+    let modalTermId = null;
+
+    try {
+      const saved = localStorage.getItem("sg_reading_mode");
+      if (saved === "standard" || saved === "easy") readingMode = saved;
+    } catch (_) {}
 
     async function init() {
       try {
-        const res = await fetch(`./data/articles.json?t=${Date.now()}`);
-        allArticles = await res.json();
+        const ts = Date.now();
+        const [artRes, gloRes] = await Promise.all([
+          fetch(`./data/articles.json?t=${ts}`),
+          fetch(`./data/glossary.json?t=${ts}`).catch(() => null)
+        ]);
+        if (!artRes.ok) throw new Error("articles fetch failed");
+        allArticles = await artRes.json();
         filtered = allArticles;
-        document.getElementById("count").textContent = `全 ${allArticles.length} 号`;
+
+        if (gloRes && gloRes.ok) {
+          const gData = await gloRes.json();
+          allGlossary = Array.isArray(gData) ? gData : [];
+        }
+        updateHeaderCount();
         renderTabs();
         renderArticle(0);
       } catch (err) {
@@ -115,9 +338,52 @@
       }
     }
 
+    function updateHeaderCount() {
+      document.getElementById("count").textContent =
+        `全 ${allArticles.length} 号 ｜ 辞書 ${allGlossary.length} 語`;
+    }
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function escapeRegExp(str = "") {
+      return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function safeUrl(url = "") {
+      const s = String(url).trim();
+      return /^https?:\/\//i.test(s) ? s : "";
+    }
+
+    function normalizeKey(str = "") {
+      return String(str).replace(/[\s()（）[\]・\-_]/g, "").toLowerCase();
+    }
+
+    function cleanMathExpr(eq = "") {
+      return String(eq).trim()
+        .replace(/^\$\$\s*|\s*\$\$$/g, "")
+        .replace(/^\$\s*|\s*\$$/g, "")
+        .trim();
+    }
+
+    function renderMath(el) {
+      if (el && typeof renderMathInElement === "function") {
+        renderMathInElement(el, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false }
+          ],
+          throwOnError: false
+        });
+      }
+    }
+
     function renderMarkdownWithMath(md = "") {
       const mathBlocks = [];
-      let protectedMd = md.replace(/\$\$[\s\S]+?\$\$/g, (m) => {
+      let protectedMd = String(md).replace(/\$\$[\s\S]+?\$\$/g, (m) => {
         const id = mathBlocks.length;
         mathBlocks.push(m);
         return `MATHPLACEHOLDER${id}END`;
@@ -127,8 +393,127 @@
         mathBlocks.push(m);
         return `MATHPLACEHOLDER${id}END`;
       });
-      let html = marked.parse(protectedMd);
+      const html = typeof marked !== "undefined"
+        ? marked.parse(protectedMd)
+        : escapeHtml(protectedMd).replace(/\n/g, "<br>");
       return html.replace(/MATHPLACEHOLDER(\d+)END/g, (_, idx) => escapeHtml(mathBlocks[Number(idx)]));
+    }
+
+    function findGlossaryMatchForKeyword(rawTerm = "") {
+      if (!allGlossary.length || !rawTerm) return null;
+      const parts = String(rawTerm).split(/[\/／]/).map(s => s.trim()).filter(Boolean);
+      const candidates = [rawTerm, ...parts];
+      for (const cand of candidates) {
+        const nk = normalizeKey(cand);
+        const nkNoParen = normalizeKey(String(cand).replace(/\([^)]*\)|（[^）]*）/g, ""));
+        for (const g of allGlossary) {
+          const gKeys = [g.term, g.english, ...(g.aliases || [])].map(normalizeKey).filter(k => k.length >= 2);
+          if ((nk.length >= 2 && gKeys.includes(nk)) || (nkNoParen.length >= 2 && gKeys.includes(nkNoParen))) {
+            return g;
+          }
+        }
+      }
+      return null;
+    }
+
+    function annotateGlossaryTerms(rootEl) {
+      if (!rootEl || !allGlossary.length) return;
+      const aliasMap = new Map();
+      const aliasEntries = [];
+
+      for (const g of allGlossary) {
+        const list = [g.term, g.english, ...(g.aliases || [])];
+        for (const raw of list) {
+          const a = String(raw || "").trim();
+          if (a.length < 2) continue;
+          const isAscii = /^[A-Za-z0-9\-\s]+$/.test(a);
+          if (isAscii && a.length < 3) continue;
+          const low = a.toLowerCase();
+          if (!aliasMap.has(low)) {
+            aliasMap.set(low, { entry: g, isAscii });
+            aliasEntries.push(a);
+          }
+        }
+      }
+      if (!aliasEntries.length) return;
+
+      aliasEntries.sort((a, b) => b.length - a.length);
+      const regex = new RegExp(aliasEntries.map(escapeRegExp).join("|"), "gi");
+      const seenIds = new Set();
+
+      const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let current;
+      while ((current = walker.nextNode())) {
+        const parent = current.parentElement;
+        if (!parent || !current.nodeValue || !current.nodeValue.trim()) continue;
+        if (parent.closest(".katex, .katex-display, a, button, code, pre, .term-link, h1, h2, h3, h4")) continue;
+        nodes.push(current);
+      }
+
+      for (const node of nodes) {
+        const text = node.nodeValue;
+        regex.lastIndex = 0;
+        let lastIndex = 0;
+        let changed = false;
+        const frag = document.createDocumentFragment();
+        let match;
+
+        while ((match = regex.exec(text)) !== null) {
+          const matchedText = match[0];
+          const meta = aliasMap.get(matchedText.toLowerCase());
+          if (!meta || seenIds.has(meta.entry.id)) continue;
+
+          if (meta.isAscii) {
+            const prev = match.index > 0 ? text[match.index - 1] : "";
+            const next = match.index + matchedText.length < text.length ? text[match.index + matchedText.length] : "";
+            if (/[A-Za-z0-9]/.test(prev) || /[A-Za-z0-9]/.test(next)) continue;
+          }
+
+          if (match.index > lastIndex) {
+            frag.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "term-link";
+          btn.dataset.termId = meta.entry.id;
+          btn.textContent = matchedText;
+          frag.appendChild(btn);
+
+          seenIds.add(meta.entry.id);
+          lastIndex = match.index + matchedText.length;
+          changed = true;
+        }
+
+        if (changed) {
+          if (lastIndex < text.length) {
+            frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+          }
+          node.parentNode.replaceChild(frag, node);
+        }
+      }
+    }
+
+    function switchView(view) {
+      activeView = view;
+      document.getElementById("nav-daily").classList.toggle("active", view === "daily");
+      document.getElementById("nav-glossary").classList.toggle("active", view === "glossary");
+      document.getElementById("daily-view").style.display = view === "daily" ? "" : "none";
+      document.getElementById("glossary-view").style.display = view === "glossary" ? "" : "none";
+
+      const searchEl = document.getElementById("search");
+      searchEl.value = "";
+      if (view === "daily") {
+        searchEl.placeholder = "キーワードで過去の日報を検索（例：温度カオス、西森ライン）";
+        filtered = allArticles;
+        currentIndex = Math.min(currentIndex, Math.max(0, filtered.length - 1));
+        renderTabs();
+        renderArticle(currentIndex);
+      } else {
+        searchEl.placeholder = "用語・英語名・解説文で辞書を検索（例：西森、メスバウアー）";
+        renderCategoryTabs();
+        renderGlossary();
+      }
     }
 
     function renderTabs() {
@@ -136,11 +521,98 @@
       tabsEl.innerHTML = "";
       filtered.forEach((a, idx) => {
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.className = "tab-btn" + (idx === currentIndex ? " active" : "");
         btn.textContent = `#${a.issue_number} (${a.date})`;
         btn.onclick = () => { currentIndex = idx; renderTabs(); renderArticle(idx); };
         tabsEl.appendChild(btn);
       });
+    }
+
+    function renderStandardBody(a) {
+      const sectionsHtml = (a.sections || []).map(s => `
+        <section>
+          <h3>${escapeHtml(s.heading)}</h3>
+          <div class="md-body">${renderMarkdownWithMath(s.body_markdown)}</div>
+        </section>
+      `).join("");
+
+      const keywordsHtml = (a.keywords || []).map(k => {
+        const match = findGlossaryMatchForKeyword(k.term);
+        if (match) {
+          return `
+            <button type="button" class="kw-item" data-term-id="${escapeHtml(match.id)}">
+              <span class="kw-term">${escapeHtml(k.term)}<span class="kw-badge">解説を見る ›</span></span>
+              <span>${escapeHtml(k.description)}</span>
+            </button>`;
+        }
+        return `
+          <div class="kw-item">
+            <span class="kw-term">${escapeHtml(k.term)}</span>
+            <span>${escapeHtml(k.description)}</span>
+          </div>`;
+      }).join("");
+
+      return `
+        <div class="summary-box">
+          <h2>今日の3行まとめ</h2>
+          <ul>${(a.summary_3lines || []).map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+        </div>
+        ${allGlossary.length ? `<div class="tap-hint">※ 点線付きの専門用語をタップすると、その場で意味が表示されます。</div>` : ""}
+        ${sectionsHtml}
+        <section>
+          <h3>今日のキーワード（検索・深掘り用）</h3>
+          <div class="keywords">${keywordsHtml}</div>
+        </section>
+      `;
+    }
+
+    function renderEasyBody(a) {
+      const bg = a.beginner_guide;
+      if (!bg) {
+        return `
+          <div class="easy-missing">
+            <p>第${a.issue_number}号は機能追加前の過去号のため、「やさしく解説」がまだ生成されていません。<br>次回の自動更新号から自動で表示されます。</p>
+            <p>下の「この号をGeminiで深掘り」ボタンを使えば、この過去号もワンタップでかみ砕き解説できます。</p>
+          </div>
+        `;
+      }
+
+      const eqList = Array.isArray(bg.equation_translations) ? bg.equation_translations : [];
+      const eqHtml = eqList.length ? `
+        <div class="easy-card">
+          <h3>数式を言葉に翻訳</h3>
+          ${eqList.map(item => `
+            <div class="eq-item">
+              <div class="eq-math">$$${escapeHtml(cleanMathExpr(item.equation))}$$</div>
+              <div class="eq-plain">${escapeHtml(item.plain_meaning)}</div>
+            </div>
+          `).join("")}
+        </div>` : "";
+
+      const tips = Array.isArray(bg.deep_dive_tips) ? bg.deep_dive_tips : [];
+      const tipsHtml = tips.length ? `
+        <details class="deep-tips" open>
+          <summary>もっと詳しく：つまずきポイント・着眼点</summary>
+          <ul>${tips.map(t => `<li>${escapeHtml(t)}</li>`).join("")}</ul>
+        </details>` : "";
+
+      return `
+        <div class="easy-card">
+          <h3>1. そもそも何の話？（前提知識）</h3>
+          <div class="md-body">${renderMarkdownWithMath(bg.prerequisite)}</div>
+        </div>
+        <div class="easy-card">
+          <h3>2. 身近なたとえ話でイメージする</h3>
+          <div class="md-body">${renderMarkdownWithMath(bg.analogy)}</div>
+        </div>
+        ${eqHtml}
+        <div class="easy-card">
+          <h3>3. 何がすごいのか・どこに効くのか</h3>
+          <div class="md-body">${renderMarkdownWithMath(bg.big_picture)}</div>
+        </div>
+        ${tipsHtml}
+      `;
     }
 
     function renderArticle(idx) {
@@ -150,60 +622,266 @@
         return;
       }
       const a = filtered[idx];
-      const arxivLink = a.arxiv_url
-        ? ` — <a href="${a.arxiv_url}" target="_blank" rel="noopener">論文を開く ↗</a>`
+      const validUrl = safeUrl(a.arxiv_url);
+      const sourceLink = validUrl
+        ? ` — <a href="${escapeHtml(validUrl)}" target="_blank" rel="noopener">論文を開く ↗</a>`
         : "";
 
-      const sectionsHtml = a.sections.map(s => `
-        <section>
-          <h3>${escapeHtml(s.heading)}</h3>
-          <div class="md-body">${renderMarkdownWithMath(s.body_markdown)}</div>
-        </section>
-      `).join("");
-
-      const keywordsHtml = a.keywords.map(k => `
-        <div class="kw-item">
-          <span class="kw-term">${escapeHtml(k.term)}</span>
-          <span>${escapeHtml(k.description)}</span>
-        </div>
-      `).join("");
+      const bodyHtml = readingMode === "easy" ? renderEasyBody(a) : renderStandardBody(a);
 
       viewer.innerHTML = `
         <article>
           <div class="meta">第${a.issue_number}号 ｜ ${escapeHtml(a.date)}</div>
           <h2 class="theme">${escapeHtml(a.theme)}</h2>
-          <div class="source">${escapeHtml(a.source_note)}${arxivLink}</div>
+          <div class="source">${escapeHtml(a.source_note)}${sourceLink}</div>
 
-          <div class="summary-box">
-            <h2>今日の3行まとめ</h2>
-            <ul>${a.summary_3lines.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+          <div class="mode-switch" role="group" aria-label="読み方モード">
+            <button type="button" class="mode-btn ${readingMode === "standard" ? "active-std" : ""}" data-mode="standard">標準（研究者向け）</button>
+            <button type="button" class="mode-btn ${readingMode === "easy" ? "active-easy" : ""}" data-mode="easy">やさしく・深掘り</button>
           </div>
 
-          ${sectionsHtml}
+          <div id="article-body">${bodyHtml}</div>
 
-          <section>
-            <h3>今日のキーワード（検索・深掘り用）</h3>
-            <div class="keywords">${keywordsHtml}</div>
-          </section>
+          <div class="action-bar">
+            <button type="button" class="copy-btn" id="copy-gemini-btn">
+              この号をGeminiで深掘り（質問文をコピー）
+            </button>
+            <div class="action-note">コピーした文章をそのままGeminiに貼り付けて自由に質問できます</div>
+          </div>
         </article>
       `;
 
-      renderMathInElement(viewer, {
-        delimiters: [
-          { left: "$$", right: "$$", display: true },
-          { left: "$", right: "$", display: false }
-        ],
-        throwOnError: false
+      viewer.querySelectorAll("[data-mode]").forEach(btn => {
+        btn.onclick = () => {
+          readingMode = btn.dataset.mode;
+          try { localStorage.setItem("sg_reading_mode", readingMode); } catch (_) {}
+          renderArticle(currentIndex);
+        };
+      });
+
+      const copyBtn = document.getElementById("copy-gemini-btn");
+      if (copyBtn) copyBtn.onclick = () => copyGeminiPrompt(a);
+
+      const bodyEl = document.getElementById("article-body");
+      renderMath(bodyEl);
+      if (readingMode === "standard") {
+        bodyEl.querySelectorAll("section .md-body").forEach(sec => annotateGlossaryTerms(sec));
+      } else if (bodyEl) {
+        bodyEl.querySelectorAll(".md-body").forEach(sec => annotateGlossaryTerms(sec));
+      }
+    }
+
+    function renderCategoryTabs() {
+      const catEl = document.getElementById("cat-tabs");
+      catEl.innerHTML = "";
+      GLOSSARY_CATEGORIES.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn" + (cat === selectedCategory ? " active" : "");
+        btn.textContent = cat;
+        btn.onclick = () => { selectedCategory = cat; renderCategoryTabs(); renderGlossary(); };
+        catEl.appendChild(btn);
       });
     }
 
-    function escapeHtml(str = "") {
-      return String(str).replace(/[&<>"']/g, m => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
+    function renderGlossary(flashId = null) {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      let list = allGlossary.filter(g => {
+        if (selectedCategory !== "すべて" && g.category !== selectedCategory) return false;
+        if (!q) return true;
+        return JSON.stringify(g).toLowerCase().includes(q);
+      });
+
+      if (glossarySort === "kana") {
+        list.sort((a, b) => (a.reading || a.term || "").localeCompare(b.reading || b.term || "", "ja"));
+      } else {
+        list.sort((a, b) => {
+          const maxA = Math.max(0, ...(a.issue_numbers || []));
+          const maxB = Math.max(0, ...(b.issue_numbers || []));
+          return maxB - maxA || (a.reading || a.term || "").localeCompare(b.reading || b.term || "", "ja");
+        });
+      }
+
+      document.getElementById("glossary-count").textContent = `${list.length} 語を表示中`;
+      document.getElementById("sort-toggle").textContent =
+        glossarySort === "kana" ? "並替：五十音 / A–Z" : "並替：最近の登場号順";
+
+      const container = document.getElementById("glossary-list");
+      if (!list.length) {
+        container.innerHTML = `<div class="empty">条件に合う用語が見つかりませんでした。</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(g => {
+        const issues = (g.issue_numbers || []).slice().sort((a, b) => b - a);
+        return `
+          <div class="glossary-card" id="gcard-${escapeHtml(g.id)}">
+            <div class="g-head">
+              <div>
+                <div class="g-term">${escapeHtml(g.term)}</div>
+                ${g.english ? `<span class="g-en">${escapeHtml(g.english)}</span>` : ""}
+              </div>
+              <span class="g-cat">${escapeHtml(g.category)}</span>
+            </div>
+            <div class="g-short">${escapeHtml(g.short)}</div>
+            <div class="g-detail">${renderMarkdownWithMath(g.detail)}</div>
+            <div class="issue-links">
+              <span>登場号：</span>
+              ${issues.map(n => `<button type="button" class="issue-chip" data-issue-num="${n}">#${n}</button>`).join("")}
+            </div>
+          </div>`;
+      }).join("");
+
+      renderMath(container);
+
+      if (flashId) {
+        const target = document.getElementById(`gcard-${flashId}`);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.classList.add("flash");
+          setTimeout(() => target.classList.remove("flash"), 1800);
+        }
+      }
     }
 
+    function openTermModal(termId) {
+      const g = allGlossary.find(item => item.id === termId);
+      if (!g) return;
+      modalTermId = termId;
+      const issues = (g.issue_numbers || []).slice().sort((a, b) => b - a);
+      const content = document.getElementById("sheet-content");
+      content.innerHTML = `
+        <div class="g-head">
+          <div>
+            <div class="g-term" style="font-size:1.15rem;">${escapeHtml(g.term)}</div>
+            ${g.english ? `<span class="g-en">${escapeHtml(g.english)}</span>` : ""}
+          </div>
+          <span class="g-cat">${escapeHtml(g.category)}</span>
+        </div>
+        <div class="g-short">${escapeHtml(g.short)}</div>
+        <div class="g-detail">${renderMarkdownWithMath(g.detail)}</div>
+        <div class="issue-links">
+          <span>登場号：</span>
+          ${issues.map(n => `<button type="button" class="issue-chip" data-issue-num="${n}">#${n}</button>`).join("")}
+        </div>
+      `;
+      renderMath(content);
+      document.getElementById("term-modal").classList.add("open");
+    }
+
+    function closeTermModal() {
+      document.getElementById("term-modal").classList.remove("open");
+      modalTermId = null;
+    }
+
+    function jumpToIssue(issueNum) {
+      closeTermModal();
+      const idx = allArticles.findIndex(a => Number(a.issue_number) === Number(issueNum));
+      if (idx === -1) return;
+      activeView = "daily";
+      document.getElementById("nav-daily").classList.add("active");
+      document.getElementById("nav-glossary").classList.remove("active");
+      document.getElementById("daily-view").style.display = "";
+      document.getElementById("glossary-view").style.display = "none";
+      document.getElementById("search").value = "";
+      document.getElementById("search").placeholder = "キーワードで過去の日報を検索（例：温度カオス、西森ライン）";
+      filtered = allArticles;
+      currentIndex = idx;
+      renderTabs();
+      renderArticle(idx);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function copyGeminiPrompt(a) {
+      const sectionsText = (a.sections || [])
+        .map(s => `### ${s.heading}\n${s.body_markdown}`)
+        .join("\n\n");
+      const modeHint = readingMode === "easy"
+        ? "前提知識がない人でも直感的に理解できるよう、身近なたとえ話と数式の言葉訳を交えてかみ砕いて解説してください。"
+        : "専門的な中身をかみ砕いて整理しつつ、放射化学・核プローブ・実験の視点からも深掘りして教えてください。";
+
+      const prompt = [
+        `以下は「スピングラス日報」第${a.issue_number}号（${a.date}）の記事です。`,
+        `${modeHint}`,
+        `読み終わったあとに私が質問しやすいよう、重要な確認ポイントも2〜3個挙げてください。`,
+        ``,
+        `# テーマ：${a.theme}`,
+        `出典：${a.source_note}`,
+        ``,
+        `## 3行まとめ`,
+        ...(a.summary_3lines || []).map(l => `- ${l}`),
+        ``,
+        sectionsText
+      ].join("\n");
+
+      let ok = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(prompt);
+          ok = true;
+        }
+      } catch (_) {}
+
+      if (!ok) {
+        const ta = document.createElement("textarea");
+        ta.value = prompt;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { ok = document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      showToast(ok ? "Gemini用の質問文をコピーしました！" : "コピーに失敗しました。ブラウザ設定をご確認ください。");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // イベント登録
+    document.getElementById("nav-daily").onclick = () => switchView("daily");
+    document.getElementById("nav-glossary").onclick = () => switchView("glossary");
+    document.getElementById("sort-toggle").onclick = () => {
+      glossarySort = glossarySort === "kana" ? "recent" : "kana";
+      renderGlossary();
+    };
+    document.getElementById("sheet-close").onclick = closeTermModal;
+    document.getElementById("term-modal").onclick = (e) => {
+      if (e.target.id === "term-modal") closeTermModal();
+    };
+    document.getElementById("sheet-goto-glossary").onclick = () => {
+      const id = modalTermId;
+      closeTermModal();
+      selectedCategory = "すべて";
+      switchView("glossary");
+      renderGlossary(id);
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeTermModal();
+    });
+    document.body.addEventListener("click", (e) => {
+      const termBtn = e.target.closest("[data-term-id]");
+      if (termBtn) {
+        openTermModal(termBtn.dataset.termId);
+        return;
+      }
+      const issueBtn = e.target.closest("[data-issue-num]");
+      if (issueBtn) {
+        jumpToIssue(issueBtn.dataset.issueNum);
+      }
+    });
     document.getElementById("search").addEventListener("input", (e) => {
+      if (activeView === "glossary") {
+        renderGlossary();
+        return;
+      }
       const q = e.target.value.trim().toLowerCase();
       filtered = !q ? allArticles : allArticles.filter(a =>
         JSON.stringify(a).toLowerCase().includes(q)
