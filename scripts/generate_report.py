@@ -15,8 +15,16 @@ from pydantic import BaseModel, Field
 # --- 設定 ---
 JST = timezone(timedelta(hours=9))
 DATA_FILE = Path("docs/data/articles.json")
+GLOSSARY_FILE = Path("docs/data/glossary.json")
 MODEL_ID = os.environ.get("GEMINI_MODEL", "gemini-helium")
 USER_AGENT = "SpinGlassDailyBot/1.0 (personal-research-digest)"
+
+ALLOWED_CATEGORIES = [
+    "核プローブ・放射化学",
+    "スピングラス・物性理論",
+    "磁性材料・現象",
+    "測定・解析手法",
+]
 
 
 class Section(BaseModel):
@@ -29,6 +37,57 @@ class Section(BaseModel):
 class KeywordItem(BaseModel):
     term: str = Field(description="専門用語や英語表記")
     description: str = Field(description="1行の簡潔な説明")
+
+
+class EquationTranslation(BaseModel):
+    equation: str = Field(
+        description="本文中の重要な数式（LaTeX形式、$記号は付けない。例: P(q) \\to \\delta(q)）"
+    )
+    plain_meaning: str = Field(
+        description="その数式が結局なにを言っているのかを数式を使わず日本語で説明（2文程度）"
+    )
+
+
+class BeginnerGuide(BaseModel):
+    prerequisite: str = Field(
+        description="そもそも何の話か。専門知識がない読者向けの前提知識のおさらい（3〜4文、短い段落分け可）"
+    )
+    analogy: str = Field(
+        description="身近なものにたとえた直感的な説明（3〜4文）"
+    )
+    equation_translations: List[EquationTranslation] = Field(
+        description="標準解説に登場する重要な数式1〜3個を日本語の言葉に翻訳したもの（数式がほぼない実験記事なら概念式1個または空リスト）"
+    )
+    big_picture: str = Field(
+        description="何が新しくすごいのか、放射化学・実験・材料研究の全体像の中でどこに効くのか（3〜4文）"
+    )
+    deep_dive_tips: List[str] = Field(
+        description="理解を深めるための着眼点や、よくある誤解・つまずきポイント（2〜3項目）"
+    )
+
+
+class GlossaryEntry(BaseModel):
+    term: str = Field(
+        description="辞書の見出し語（日本語の用語名を基本。略称が一般的なら日本語＋略称も可）"
+    )
+    english: str = Field(
+        description="英語表記（不明または該当なしなら空文字）"
+    )
+    reading: str = Field(
+        description="並び替え用のひらがな読み（英字始まりなら小文字表記）"
+    )
+    aliases: List[str] = Field(
+        description="記事本文中でタップ解説に反応させたい表記揺れ・略称（2文字以上の日本語または3文字以上の英語）"
+    )
+    category: str = Field(
+        description="次の4つから必ず1つ選択: 核プローブ・放射化学 / スピングラス・物性理論 / 磁性材料・現象 / 測定・解析手法"
+    )
+    short: str = Field(
+        description="本文タップ時のポップアップに表示するひとこと意味（40〜60文字程度）"
+    )
+    detail: str = Field(
+        description="辞書タブ用の詳しい解説。放射化学や実験の感覚につながる補足も含める（2〜4文）"
+    )
 
 
 class DailyReport(BaseModel):
@@ -53,6 +112,25 @@ class DailyReport(BaseModel):
     keywords: List[KeywordItem] = Field(
         description="論文検索や深掘り用のキーワード3〜5個"
     )
+    beginner_guide: BeginnerGuide = Field(
+        description="初めて読んだ人向けの「やさしく・深掘り解説」データ"
+    )
+    glossary_entries: List[GlossaryEntry] = Field(
+        description="今日の記事に登場した重要な専門用語4〜7個（既存辞書にある用語でも今回登場した重要語は含めて登場号リンクを増やす）"
+    )
+
+
+def normalize_key(text: str) -> str:
+    return re.sub(r"[\s\(\)（）\[\]・\-_]", "", (text or "")).lower()
+
+
+def is_valid_alias(text: str) -> bool:
+    s = (text or "").strip()
+    if len(s) < 2:
+        return False
+    if re.fullmatch(r"[A-Za-z0-9\-\s]+", s) and len(s) < 3:
+        return False
+    return True
 
 
 def is_arxiv_article(article: dict) -> bool:
@@ -195,11 +273,119 @@ def fetch_recent_arxiv_papers(max_results: int = 10) -> list[dict]:
     return papers
 
 
-def load_existing_articles() -> list[dict]:
-    if not DATA_FILE.exists():
+def load_json_list(path: Path) -> list[dict]:
+    if not path.exists():
         return []
-    with DATA_FILE.open("r", encoding="utf-8") as f:
-        return json.load(f)
+    with path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data if isinstance(data, list) else []
+
+
+def merge_glossary(
+    glossary: list[dict],
+    new_entries: list[GlossaryEntry],
+    issue_number: int,
+    date_str: str,
+) -> tuple[list[dict], int, int]:
+    """既存辞書と重複判定しつつ新規追加・登場号リンク更新を行う"""
+    key_to_item: dict[str, dict] = {}
+    existing_ids: set[str] = set()
+
+    for item in glossary:
+        if item.get("id"):
+            existing_ids.add(item["id"])
+        for raw in [item.get("term", ""), item.get("english", ""), *(item.get("aliases") or [])]:
+            k = normalize_key(raw)
+            if len(k) >= 2:
+                key_to_item[k] = item
+
+    added = 0
+    updated = 0
+
+    for entry in new_entries:
+        term = entry.term.strip()
+        if not term:
+            continue
+        english = entry.english.strip()
+        reading = entry.reading.strip() or term.lower()
+        category = entry.category.strip()
+        if category not in ALLOWED_CATEGORIES:
+            category = "スピングラス・物性理論"
+
+        raw_aliases = [term]
+        if english:
+            raw_aliases.append(english)
+        raw_aliases.extend(entry.aliases or [])
+
+        # 重複除去しつつ有効なaliasだけ抽出
+        dedup_aliases: list[str] = []
+        seen_alias_norm: set[str] = set()
+        for a in raw_aliases:
+            a_clean = (a or "").strip()
+            a_norm = normalize_key(a_clean)
+            if is_valid_alias(a_clean) and a_norm not in seen_alias_norm:
+                dedup_aliases.add(a_clean) if False else dedup_aliases.append(a_clean)
+                seen_alias_norm.add(a_norm)
+
+        # 既存語との照合
+        matched = None
+        for a in [term, english, *dedup_aliases]:
+            k = normalize_key(a)
+            if len(k) >= 2 and k in key_to_item:
+                matched = key_to_item[k]
+                break
+
+        if matched is not None:
+            changed = False
+            nums = matched.setdefault("issue_numbers", [])
+            if issue_number not in nums:
+                nums.append(issue_number)
+                nums.sort()
+                changed = True
+            matched["last_seen_date"] = date_str
+
+            cur_aliases = matched.setdefault("aliases", [])
+            cur_norms = {normalize_key(x) for x in cur_aliases}
+            for a in dedup_aliases:
+                if normalize_key(a) not in cur_norms:
+                    cur_aliases.append(a)
+                    cur_norms.add(normalize_key(a))
+                    key_to_item[normalize_key(a)] = matched
+            if not matched.get("english") and english:
+                matched["english"] = english
+            if not matched.get("reading") and reading:
+                matched["reading"] = reading
+            if changed:
+                updated += 1
+        else:
+            seq = len(glossary) + 1
+            while f"g{seq:04d}" in existing_ids:
+                seq += 1
+            new_id = f"g{seq:04d}"
+            existing_ids.add(new_id)
+
+            item = {
+                "id": new_id,
+                "term": term,
+                "english": english,
+                "reading": reading,
+                "aliases": dedup_aliases,
+                "category": category,
+                "short": entry.short.strip(),
+                "detail": entry.detail.strip(),
+                "issue_numbers": [issue_number],
+                "first_seen_date": date_str,
+                "last_seen_date": date_str,
+            }
+            glossary.append(item)
+            for a in [term, english, *dedup_aliases]:
+                k = normalize_key(a)
+                if len(k) >= 2:
+                    key_to_item[k] = item
+            added += 1
+
+    glossary.sort(key=lambda g: (g.get("reading") or g.get("term") or "").lower())
+    return glossary, added, updated
 
 
 def main():
@@ -207,16 +393,19 @@ def main():
     today_str = now_jst.strftime("%Y-%m-%d")
     since_date = (now_jst - timedelta(days=365 * 3)).strftime("%Y-%m-%d")
 
-    articles = load_existing_articles()
+    articles = load_json_list(DATA_FILE)
+    glossary = load_json_list(GLOSSARY_FILE)
 
     # 同日の重複生成を防止
     if any(a.get("date") == today_str for a in articles):
         print(f"[INFO] {today_str} の日報はすでに存在するためスキップします。")
         return
 
+    next_issue = max((int(a.get("issue_number", 0)) for a in articles), default=0) + 1
     past_ids = {a.get("arxiv_id") for a in articles if a.get("arxiv_id")}
     past_urls = {a.get("arxiv_url") for a in articles if a.get("arxiv_url")}
     past_themes = [a.get("theme", "") for a in articles[:30]]
+    existing_terms = [g.get("term", "") for g in glossary[:80] if g.get("term")]
 
     # 1. OpenAlex: 核プローブ・放射化学寄り + 材料・酸化物・ナノ粒子・希土類
     oa_raw = fetch_openalex_papers(
@@ -268,21 +457,23 @@ def main():
 
     prompt = f"""
 あなたは放射化学・核プローブ分光（メスバウアー分光、TDPAC、μSR等）および物性物理（スピングラス、フラストレート磁性体）に精通した研究者です。
-本日（{today_str}）の「スピングラス日報」を1本執筆してください。
+本日（{today_str}・第{next_issue}号）の「スピングラス日報」を1本執筆してください。
 
 ## 選定ルール（ハイブリッドB方針）
 1. {priority_note}
-2. 候補に適切なスピングラス・磁性研究が見当たらない場合（純粋な機械学習論文ばかりの場合など）は、放射化学・核プローブ・材料またはスピングラス理論の重要な基礎・発展テーマを1つ選んで解説してください（その場合 `arxiv_id` と `arxiv_url` は `null`）。
+2. 候補に適切なスピングラス・磁性研究が見当たらない場合は、放射化学・核プローブ・材料またはスピングラス理論の重要な基礎・発展テーマを1つ選んで解説してください（その場合 `arxiv_id` と `arxiv_url` は `null`）。
 3. 候補論文を選んだ場合は、その候補の `paper_id` を `arxiv_id` に、`url` を `arxiv_url` に一字一句そのままコピーしてください。
 4. 以下の過去テーマとは重複させないでください：
 {json.dumps(past_themes, ensure_ascii=False)}
 
 ## 執筆スタイル（スマホ縦画面向け）
-- 読者は放射化学をバックグラウンドに持ち、スピングラス・磁性体に関心のある研究者です。
-- **OpenAlex（核プローブ・材料・実験系）**を選んだ場合：スペクトルの解釈（超微細磁場・四極子分裂・緩和など）、価数状態や局所構造・粒径・置換元素と磁性の関係、実験上のポイントを踏み込んで解説してください。
-- **arXiv（物性物理・理論系）**を選んだ場合：仕組み・数理的構造・技術的ポイントを踏み込みつつ、実験・観測との接点も補足してください。
-- 1段落は2〜3文で短く区切り、スマホで読みやすくしてください。
-- 数式は LaTeX 形式（インライン `$...$`、独立行 `$$...$$`）で記述し、スマホ画面で横にはみ出しすぎない簡潔な式を心がけてください。
+- 標準解説（`sections`）：読者は放射化学をバックグラウンドに持ち、スピングラス・磁性体に関心のある研究者です。
+  - OpenAlex（核プローブ・材料・実験系）の場合：スペクトルの解釈、価数状態や局所構造・粒径・置換元素と磁性の関係、実験上のポイントを踏み込んで解説。
+  - arXiv（物性物理・理論系）の場合：仕組み・数理的構造・技術的ポイントを踏み込みつつ、実験・観測との接点も補足。
+- やさしく解説（`beginner_guide`）：同じ内容を初めて聞いた人でも納得できるよう、前提知識・身近なたとえ・数式の言葉訳・研究全体での位置づけ・つまずきポイントを噛み砕いて執筆してください。
+- 辞書エントリ（`glossary_entries`）：今日の記事に実際に登場する専門用語を4〜7個抽出してください。以下の既存辞書用語が今日の本文に登場していれば、表記を揃えて含めてください（登場号リンクを増やすため）：
+{json.dumps(existing_terms, ensure_ascii=False)}
+- 1段落は2〜3文で短く区切り、数式は LaTeX 形式（`$...$` / `$$...$$`）で記述してください。
 - 存在しない論文・DOI・数値は絶対に捏造しないでください。
 
 ## OpenAlex候補（核プローブ・放射化学・材料・実験系）
@@ -306,9 +497,9 @@ def main():
 
     new_entry = {
         "id": today_str,
-        "issue_number": len(articles) + 1,
+        "issue_number": next_issue,
         "date": today_str,
-        **report.model_dump(),
+        **report.model_dump(exclude={"glossary_entries"}),
     }
 
     articles.insert(0, new_entry)
@@ -316,9 +507,17 @@ def main():
     with DATA_FILE.open("w", encoding="utf-8") as f:
         json.dump(articles, f, ensure_ascii=False, indent=2)
 
+    glossary, added_terms, updated_terms = merge_glossary(
+        glossary, report.glossary_entries, next_issue, today_str
+    )
+    GLOSSARY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with GLOSSARY_FILE.open("w", encoding="utf-8") as f:
+        json.dump(glossary, f, ensure_ascii=False, indent=2)
+
     print(
-        f"[SUCCESS] 第{new_entry['issue_number']}号 ({today_str}) を生成しました: "
-        f"[{report.arxiv_id or '独自テーマ'}] {report.theme}"
+        f"[SUCCESS] 第{next_issue}号 ({today_str}) を生成しました: "
+        f"[{report.arxiv_id or '独自テーマ'}] {report.theme} "
+        f"/ 辞書: +{added_terms}件追加, {updated_terms}件リンク更新"
     )
 
 
