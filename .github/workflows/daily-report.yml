@@ -1,0 +1,38 @@
+name: Generate Daily Spin Glass Report
+
+on:
+  schedule:
+    # UTC 00:30 = 日本時間 09:30（遅延を考慮して10:00前に公開完了させる）
+    - cron: '30 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate today's report
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/generate_report.py
+
+      - name: Commit and push updated articles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/articles.json
+          git diff --staged --quiet || git commit -m "chore: add daily spin glass report ($(TZ=Asia/Tokyo date +%Y-%m-%d))"
+          git push
