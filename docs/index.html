@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>スピングラス日報</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="スピングラス日報" />
+
+  <!-- KaTeX (数式表示) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <!-- Marked (Markdown変換) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --accent: #2563eb; --accent-soft: #eff6ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --card: #111827; --text: #f1f5f9; --muted: #94a3b8;
+        --border: #1e293b; --accent: #60a5fa; --accent-soft: #1e293b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.75; -webkit-font-smoothing: antialiased;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10; background: var(--card);
+      border-bottom: 1px solid var(--border); padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.02em; }
+    .search-box {
+      width: 100%; max-width: 720px; margin: 12px auto 0; padding: 0 16px;
+    }
+    .search-box input {
+      width: 100%; padding: 10px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.95rem;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 14px 16px 64px; }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 12px; }
+    .tab-btn {
+      flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.85rem; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    article {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px 18px;
+    }
+    .meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+    .theme { font-size: 1.25rem; line-height: 1.45; margin: 0 0 8px; }
+    .source { font-size: 0.84rem; color: var(--muted); margin-bottom: 16px; }
+    .source a { color: var(--accent); text-decoration: none; }
+    .summary-box {
+      background: var(--accent-soft); border-left: 4px solid var(--accent);
+      border-radius: 8px; padding: 12px 14px; margin-bottom: 20px;
+    }
+    .summary-box h2 { margin: 0 0 6px; font-size: 0.9rem; color: var(--accent); }
+    .summary-box ul { margin: 0; padding-left: 18px; font-size: 0.94rem; }
+    .summary-box li { margin-bottom: 4px; }
+    section { margin-bottom: 22px; }
+    section h3 {
+      font-size: 1.03rem; margin: 0 0 8px; padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+    .keywords { display: flex; flex-direction: column; gap: 8px; }
+    .kw-item {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;
+    }
+    .kw-term { font-weight: 700; color: var(--accent); display: block; margin-bottom: 2px; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>スピングラス日報</h1>
+    <span id="count" style="font-size:0.82rem;color:var(--muted);"></span>
+  </header>
+
+  <div class="search-box">
+    <input id="search" type="search" placeholder="キーワードで過去の日報を検索（例：温度カオス、西森ライン）" />
+  </div>
+
+  <main>
+    <div id="tabs" class="tabs"></div>
+    <div id="viewer"></div>
+  </main>
+
+  <script>
+    let allArticles = [];
+    let filtered = [];
+    let currentIndex = 0;
+
+    async function init() {
+      try {
+        const res = await fetch(`./data/articles.json?t=${Date.now()}`);
+        allArticles = await res.json();
+        filtered = allArticles;
+        document.getElementById("count").textContent = `全 ${allArticles.length} 号`;
+        renderTabs();
+        renderArticle(0);
+      } catch (err) {
+        document.getElementById("viewer").innerHTML =
+          `<div class="empty">記事データの読み込みに失敗しました。少し待ってから再読み込みしてください。</div>`;
+      }
+    }
+
+    function renderMarkdownWithMath(md = "") {
+      const mathBlocks = [];
+      let protectedMd = md.replace(/\$\$[\s\S]+?\$\$/g, (m) => {
+        const id = mathBlocks.length;
+        mathBlocks.push(m);
+        return `MATHPLACEHOLDER${id}END`;
+      });
+      protectedMd = protectedMd.replace(/\$[^\$\n]+?\$/g, (m) => {
+        const id = mathBlocks.length;
+        mathBlocks.push(m);
+        return `MATHPLACEHOLDER${id}END`;
+      });
+      let html = marked.parse(protectedMd);
+      return html.replace(/MATHPLACEHOLDER(\d+)END/g, (_, idx) => escapeHtml(mathBlocks[Number(idx)]));
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById("tabs");
+      tabsEl.innerHTML = "";
+      filtered.forEach((a, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "tab-btn" + (idx === currentIndex ? " active" : "");
+        btn.textContent = `#${a.issue_number} (${a.date})`;
+        btn.onclick = () => { currentIndex = idx; renderTabs(); renderArticle(idx); };
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderArticle(idx) {
+      const viewer = document.getElementById("viewer");
+      if (!filtered.length) {
+        viewer.innerHTML = `<div class="empty">該当する日報が見つかりませんでした。</div>`;
+        return;
+      }
+      const a = filtered[idx];
+      const arxivLink = a.arxiv_url
+        ? ` — <a href="${a.arxiv_url}" target="_blank" rel="noopener">論文を開く ↗</a>`
+        : "";
+
+      const sectionsHtml = a.sections.map(s => `
+        <section>
+          <h3>${escapeHtml(s.heading)}</h3>
+          <div class="md-body">${renderMarkdownWithMath(s.body_markdown)}</div>
+        </section>
+      `).join("");
+
+      const keywordsHtml = a.keywords.map(k => `
+        <div class="kw-item">
+          <span class="kw-term">${escapeHtml(k.term)}</span>
+          <span>${escapeHtml(k.description)}</span>
+        </div>
+      `).join("");
+
+      viewer.innerHTML = `
+        <article>
+          <div class="meta">第${a.issue_number}号 ｜ ${escapeHtml(a.date)}</div>
+          <h2 class="theme">${escapeHtml(a.theme)}</h2>
+          <div class="source">${escapeHtml(a.source_note)}${arxivLink}</div>
+
+          <div class="summary-box">
+            <h2>今日の3行まとめ</h2>
+            <ul>${a.summary_3lines.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>
+          </div>
+
+          ${sectionsHtml}
+
+          <section>
+            <h3>今日のキーワード（検索・深掘り用）</h3>
+            <div class="keywords">${keywordsHtml}</div>
+          </section>
+        </article>
+      `;
+
+      renderMathInElement(viewer, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    }
+
+    function escapeHtml(str = "") {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    document.getElementById("search").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      filtered = !q ? allArticles : allArticles.filter(a =>
+        JSON.stringify(a).toLowerCase().includes(q)
+      );
+      currentIndex = 0;
+      renderTabs();
+      renderArticle(0);
+    });
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
